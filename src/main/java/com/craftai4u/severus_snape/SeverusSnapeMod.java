@@ -63,7 +63,7 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.PersistentState;
 import net.minecraft.world.PersistentStateManager;
 import net.minecraft.entity.ai.RangedAttackMob;
-
+import net.minecraft.entity.mob.EvokerFangsEntity;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -287,7 +287,7 @@ class SnapeEntity extends TameableEntity implements RangedAttackMob {
     private static final TrackedData<String> TARGET_BLOCK_ID = DataTracker.registerData(SnapeEntity.class, TrackedDataHandlerRegistry.STRING);
 
     private BlockPos homePos = null;
-    private int workScanCooldown = 0;
+     int workScanCooldown = 0;
     private int kissCooldown = 0;
     private int crouchSyncTicks = 0;
 
@@ -560,7 +560,7 @@ class SnapeEntity extends TameableEntity implements RangedAttackMob {
     }
 
     private BlockPos findPlayerHome(PlayerEntity player) {
-        BlockPos bed = player.getSpawnPointPosition();
+    BlockPos bed = (player instanceof net.minecraft.server.network.ServerPlayerEntity sp) ? sp.getSpawnPointPosition() : null;
         if (bed != null) return bed;
         return player.getBlockPos();
     }
@@ -665,7 +665,7 @@ class SnapeWorkGoal extends Goal {
                             }
                         }
                     } else if (mode == SnapeEntity.JobMode.FLOWERS) {
-                        if (b instanceof FlowerBlock || b == Blocks.SUNFLOWER || b == Blocks.LILAC || b == Blocks.ROSE_BUSH || b == Blocks.PEONY || b == Blocks.GRASS || b == Blocks.TALL_GRASS) {
+                        if (b instanceof FlowerBlock || b == Blocks.SUNFLOWER || b == Blocks.LILAC || b == Blocks.ROSE_BUSH || b == Blocks.PEONY || b == Blocks.SHORT_GRASS || b == Blocks.TALL_GRASS) {
                             double d = m.getSquaredDistance(origin);
                             if (d < bestDist) {
                                 bestDist = d;
@@ -732,7 +732,7 @@ class SnapeWorkGoal extends Goal {
                 }
             }
         } else if (snape.getJobMode() == SnapeEntity.JobMode.FLOWERS) {
-            if (b instanceof FlowerBlock || b == Blocks.SUNFLOWER || b == Blocks.LILAC || b == Blocks.ROSE_BUSH || b == Blocks.PEONY || b == Blocks.GRASS || b == Blocks.TALL_GRASS) {
+            if (b instanceof FlowerBlock || b == Blocks.SUNFLOWER || b == Blocks.LILAC || b == Blocks.ROSE_BUSH || b == Blocks.PEONY || b == Blocks.SHORT_GRASS || b == Blocks.TALL_GRASS) {
                 world.syncWorldEvent(WorldEvents.BLOCK_BROKEN, pos, Block.getRawIdFromState(state));
                 world.breakBlock(pos, true, snape);
             }
