@@ -1,0 +1,33 @@
+name: Build Minecraft Mod
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21' # Change to '17' for Minecraft 1.18–1.20.4, or '8' for 1.16.5 and older
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8' # Uses your gradlew if present, or installs Gradle automatically if gradlew is missing
+
+      - name: Build Mod
+        run: gradle build
+
+      - name: Upload Mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiled-mod
+          path: build/libs/*.jar
+      
