@@ -60,8 +60,10 @@ import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldEvents;
 import net.minecraft.world.chunk.Chunk;
-import net.minecraft.worldPersistentState.PersistentState;
-import net.minecraft.worldPersistentState.PersistentStateManager;
+import net.minecraft.world.PersistentState;
+import net.minecraft.world.PersistentStateManager;
+import net.minecraft.entity.ai.RangedAttackMob;
+
 
 import java.util.ArrayList;
 import java.util.EnumSet;
