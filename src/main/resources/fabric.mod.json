@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "severus_snape",
+  "version": "1.0.0",
+  "name": "Severus Snape Companion",
+  "description": "Adds Severus Snape as a companion NPC who lives in a prebuilt laboratory cottage a short distance from spawn. Gain his loyalty by gifting a potion ingredient (including items from Alchemia), and romance him with a pink tulip if your home has a lab and a library. He can defend you with magic (enhanced if Iron's Spells is installed), harvest crops, gather wood, collect flowers or surface blocks on request, and will share a brief kiss animation when you sneak close after romancing.",
+  "authors": [
+    "CraftAI4U"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/severus_snape/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.craftai4u.severus_snape.SeverusSnapeMod"
+    ]
+  },
+  "mixins": [],
+  "depends": {
+    "fabricloader": ">=0.15.6",
+    "minecraft": "~1.20.4",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}
