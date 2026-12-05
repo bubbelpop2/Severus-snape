@@ -64,6 +64,9 @@ import net.minecraft.world.PersistentState;
 import net.minecraft.world.PersistentStateManager;
 import net.minecraft.entity.ai.RangedAttackMob;
 import net.minecraft.entity.mob.EvokerFangsEntity;
+import net.minecraft.block.enums.SlabType;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.ai.goal.RangedAttackGoal;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -257,7 +260,8 @@ public class SeverusSnapeMod implements ModInitializer {
 
         public static SnapeWorldState get(ServerWorld world) {
             PersistentStateManager mgr = world.getPersistentStateManager();
-            return mgr.getOrCreate(SnapeWorldState::fromNbt, SnapeWorldState::new, MOD_ID + "_world");
+            return mgr.getOrCreate(new PersistentState.Type<>(SnapeWorldState::new, SnapeWorldState::fromNbt, null), MOD_ID + "_world");
+
         }
 
         public static SnapeWorldState fromNbt(NbtCompound nbt) {
@@ -282,6 +286,11 @@ public class SeverusSnapeMod implements ModInitializer {
 }
 
 class SnapeEntity extends TameableEntity implements RangedAttackMob {
+        @Override
+    public net.minecraft.entity.passive.PassiveEntity createChild(net.minecraft.server.world.ServerWorld world, net.minecraft.entity.passive.PassiveEntity entity) {
+        return null;
+    }
+
     private static final TrackedData<Boolean> ROMANCED = DataTracker.registerData(SnapeEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Byte> MODE = DataTracker.registerData(SnapeEntity.class, TrackedDataHandlerRegistry.BYTE);
     private static final TrackedData<String> TARGET_BLOCK_ID = DataTracker.registerData(SnapeEntity.class, TrackedDataHandlerRegistry.STRING);
@@ -427,7 +436,7 @@ class SnapeEntity extends TameableEntity implements RangedAttackMob {
     }
 
     @Override
-    public void attack(LivingEntity target, float pullProgress) {
+    public void shootAt(LivingEntity target, float pullProgress) {
         if (target == null || !this.canSee(target)) return;
         World world = this.getWorld();
         if (!world.isClient) {
