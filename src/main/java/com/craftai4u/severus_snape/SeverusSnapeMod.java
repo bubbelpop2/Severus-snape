@@ -290,6 +290,10 @@ class SnapeEntity extends TameableEntity implements RangedAttackMob {
     public net.minecraft.entity.passive.PassiveEntity createChild(net.minecraft.server.world.ServerWorld world, net.minecraft.entity.passive.PassiveEntity entity) {
         return null;
     }
+    @Override
+    public net.minecraft.world.EntityView method_48926() {
+        return this.getWorld();
+    }
 
     private static final TrackedData<Boolean> ROMANCED = DataTracker.registerData(SnapeEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Byte> MODE = DataTracker.registerData(SnapeEntity.class, TrackedDataHandlerRegistry.BYTE);
@@ -327,7 +331,7 @@ class SnapeEntity extends TameableEntity implements RangedAttackMob {
     @Override
     protected void initGoals() {
         this.goalSelector.add(1, new SitGoal(this));
-        this.goalSelector.add(2, new RangedAttackGoal(this, 1.1, 40, 12.0f));
+                this.goalSelector.add(2, new ProjectileAttackGoal(this, 1.1, 40, 12.0f));
         this.goalSelector.add(3, new MeleeAttackGoal(this, 1.2, true));
         this.goalSelector.add(4, new FollowOwnerGoal(this, 1.1, 4.0f, 2.0f, false));
         this.goalSelector.add(5, new SnapeWorkGoal(this));
