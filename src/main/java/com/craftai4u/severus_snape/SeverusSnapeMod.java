@@ -66,7 +66,7 @@ import net.minecraft.entity.ai.RangedAttackMob;
 import net.minecraft.entity.mob.EvokerFangsEntity;
 import net.minecraft.block.enums.SlabType;
 import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.ai.goal.RangedAttackGoal;
+import net.minecraft.entity.ai.goal.ProjectileAttackGoal;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
