@@ -1,5 +1,6 @@
 package com.craftai4u.severus_snape;
 
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -98,23 +99,34 @@ public class SeverusSnapeMod {
         ENTITY_TYPES.register(modEventBus);
         ITEMS.register(modEventBus);
         modEventBus.addListener(this::registerAttributes);
-        NeoForge.EVENT_BUS.addListener(this::onWorldLoad);
+        NeoForge.EVENT_BUS.addListener(this::onServerTick);
     }
 
     private void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(SNAPE_ENTITY_TYPE.get(), SnapeEntity.createAttributes().build());
     }
 
-    private void onWorldLoad(LevelEvent.Load event) {
-        if (event.getLevel() instanceof ServerLevel world && world.dimension() == Level.OVERWORLD) {
-            SnapeWorldState state = SnapeWorldState.get(world);
-            if (!state.generated) {
-                generateSnapeHouseAndSpawn(world);
-                state.generated = true;
-                state.setDirty();
-            }
+    private void onServerTick(ServerTickEvent.Post event) {
+        ServerLevel world = event.getServer().overworld();
+        if (world == null || world.getGameTime() % 20 != 0) return;
+
+        SnapeWorldState state = SnapeWorldState.get(world);
+        if (state.generated) return;
+
+        BlockPos spawn = world.getSharedSpawnPos();
+        int targetX = spawn.getX() + 128;
+        int targetZ = spawn.getZ() + 128;
+
+        boolean playerNearby = world.players().stream()
+                .anyMatch(p -> p.distanceToSqr(targetX, p.getY(), targetZ) <= 96.0 * 96.0);
+
+        if (playerNearby && world.isLoaded(new BlockPos(targetX, spawn.getY(), targetZ))) {
+            generateSnapeHouseAndSpawn(world);
+            state.generated = true;
+            state.setDirty();
         }
     }
+
 
     private static Block getBlockOrFallback(String idStr, Block fallback) {
         ResourceLocation rl = ResourceLocation.tryParse(idStr);
@@ -141,10 +153,11 @@ public class SeverusSnapeMod {
         }
     }
 
-    private static BlockPos findBuildBase(ServerLevel world, BlockPos near) {
+       private static BlockPos findBuildBase(ServerLevel world, BlockPos near) {
         int x = near.getX();
         int z = near.getZ();
-        int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+        world.getChunk(x >> 4, z >> 4);
+        int y = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         return new BlockPos(x, y, z);
     }
 
@@ -939,7 +952,7 @@ event.registerEntityRenderer(SNAPE_ENTITY_TYPE.get(), SnapeRenderer::new);
 public static class SnapeRenderer extends MobRenderer<SnapeEntity, PlayerModel<SnapeEntity>> {
 
 private static final ResourceLocation SNAPE_TEXTURE =
-ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/entity/snape.png");
+ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/entity/severus-snape.png");
 public SnapeRenderer(EntityRendererProvider.Context ctx) {
 super(ctx, new PlayerModel<>(ctx.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
 }
