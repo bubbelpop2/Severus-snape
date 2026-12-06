@@ -181,7 +181,7 @@ public class SeverusSnapeMod {
                         } else if ((dx == 1 || dx == width - 2) && (dz == depth - 1) && dy == 2) {
                             setBlock(world, w, glass.defaultBlockState());
                         } else if ((dz == 1 || dz == depth - 2) && (dx == 0 || dx == width - 1) && dy == 2) {
-                            setBlock(world, w, glass.gdefaultBlockState());
+                            setBlock(world, w, glass.defaultBlockState());
                         } else {
                             setBlock(world, w, (dx % 2 == 0 && dz % 2 == 0) ? corner.defaultBlockState() : wall.defaultBlockState());
                         }
@@ -853,8 +853,8 @@ return false;
 }
 private ItemStack createBrewedPotion() {
 // Try picking an Alchemia potion/brew item if Alchemia is installed (50% chance)
-if (snape.random.nextBoolean()) {
-List alchemiaPotions = new ArrayList<>();
+if (snape.getRandom().nextBoolean()) {
+List<Item> alchemiaPotions = new ArrayList<>();
 for (Item item : BuiltInRegistries.ITEM) {
 ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
 if (id != null && id.getNamespace().equals("alchemia")
@@ -863,7 +863,7 @@ alchemiaPotions.add(item);
 }
 }
 if (!alchemiaPotions.isEmpty()) {
-return new ItemStack(alchemiaPotions.get(snape.random.nextInt(alchemiaPotions.size())));
+return new ItemStack(alchemiaPotions.get(snape.getRandom().nextInt(alchemiaPotions.size())));
 }
 }
 List<Holder> potions = List.of(
@@ -936,7 +936,8 @@ public static void registerRenderers(EntityRenderersEvent.RegisterRenderers even
 event.registerEntityRenderer(SNAPE_ENTITY_TYPE.get(), SnapeRenderer::new);
 }
 }
-public static class SnapeRenderer extends MobRenderer<SnapeEntity, PlayerModel> {
+public static class SnapeRenderer extends MobRenderer<SnapeEntity, PlayerModel<SnapeEntity>> {
+
 private static final ResourceLocation SNAPE_TEXTURE =
 ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/entity/snape.png");
 public SnapeRenderer(EntityRendererProvider.Context ctx) {
