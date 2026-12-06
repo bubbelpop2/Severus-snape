@@ -157,7 +157,7 @@ public class SeverusSnapeMod {
         ));
     }
 
-    private static BlockPos findBuildBase(ServerLevel world, BlockPos near) {
+       private static BlockPos findBuildBase(ServerLevel world, BlockPos near) {
         int startX = near.getX();
         int startZ = near.getZ();
 
@@ -167,19 +167,44 @@ public class SeverusSnapeMod {
                     if (Math.abs(dx) != radius && Math.abs(dz) != radius) continue;
                     int x = startX + dx;
                     int z = startZ + dz;
-                    world.getChunk(x >> 4, z >> 4);
-                    int y = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                    BlockPos ground = new BlockPos(x, y - 1, z);
-                    BlockState groundState = world.getBlockState(ground);
 
-                    if (groundState.getFluidState().isEmpty() && groundState.isSolid()) {
-                        for (int bx = 0; bx < 7; bx++) {
-                            for (int bz = 0; bz <= 11; bz++) {
-                                for (int by = -1; by >= -4; by--) {
+                    // Load chunks covering the 7x12 footprint
+                    world.getChunk(x >> 4, z >> 4);
+                    world.getChunk((x + 6) >> 4, (z + 11) >> 4);
+
+                    int y00 = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                    int y10 = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + 6, z);
+                    int y01 = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z + 11);
+                    int y11 = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + 6, z + 11);
+
+                    int minY = Math.min(Math.min(y00, y10), Math.min(y01, y11));
+                    int maxY = Math.max(Math.max(y00, y10), Math.max(y01, y11));
+
+                    // Require reasonably flat terrain (no cliffs!)
+                    if (maxY - minY > 2) continue;
+
+                    // Verify all 4 corners are solid dry land (not ocean/river/lava)
+                    BlockState s00 = world.getBlockState(new BlockPos(x, y00 - 1, z));
+                    BlockState s10 = world.getBlockState(new BlockPos(x + 6, y10 - 1, z));
+                    BlockState s01 = world.getBlockState(new BlockPos(x, y01 - 1, z + 11));
+                    BlockState s11 = world.getBlockState(new BlockPos(x + 6, y11 - 1, z + 11));
+
+                    boolean allDry = s00.getFluidState().isEmpty() && s00.isSolid()
+                            && s10.getFluidState().isEmpty() && s10.isSolid()
+                            && s01.getFluidState().isEmpty() && s01.isSolid()
+                            && s11.getFluidState().isEmpty() && s11.isSolid();
+
+                    if (allDry) {
+                        int y = maxY;
+                        // Fill a solid foundation down to natural ground (up to 20 blocks deep)
+                        for (int bx = -1; bx <= 7; bx++) {
+                            for (int bz = -1; bz <= 12; bz++) {
+                                for (int by = -1; by >= -20; by--) {
                                     BlockPos below = new BlockPos(x + bx, y + by, z + bz);
-                                    if (!world.getBlockState(below).isSolid()) {
-                                        setBlock(world, below, Blocks.COBBLESTONE.defaultBlockState());
-                                    }
+                                    if (world.getBlockState(below).isSolid()) break;
+                                    setBlock(world, below, (by == -1)
+                                            ? Blocks.DIRT.defaultBlockState()
+                                            : Blocks.COBBLESTONE.defaultBlockState());
                                 }
                             }
                         }
@@ -188,6 +213,12 @@ public class SeverusSnapeMod {
                 }
             }
         }
+
+        world.getChunk(startX >> 4, startZ >> 4);
+        int y = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, startX, startZ);
+        return new BlockPos(startX, y, startZ);
+    }
+
 
         world.getChunk(startX >> 4, startZ >> 4);
         int y = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, startX, startZ);
@@ -298,7 +329,9 @@ setBlock(world, above, Blocks.SPRUCE_FENCE_GATE.defaultBlockState());
 setBlock(world, above, Blocks.SPRUCE_FENCE.defaultBlockState());
 }
 } else if (dx == 3 && dz == 9) {
+setBlock(world, ground.below(), Blocks.DIRT.defaultBlockState());
 setBlock(world, ground, Blocks.WATER.defaultBlockState());
+setBlock(world, above, Blocks.AIR.defaultBlockState());
 } else {
 Block plant = alchemiaPlants.get(idx % alchemiaPlants.size());
 idx++;
