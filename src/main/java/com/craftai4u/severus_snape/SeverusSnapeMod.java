@@ -225,7 +225,7 @@ setBlock(world, base.offset(2, 1, 5), Blocks.CRAFTING_TABLE.defaultBlockState())
 setBlock(world, base.offset(3, 3, 3), Blocks.LANTERN.defaultBlockState());
 }
 private static void buildGarden(ServerLevel world, BlockPos base) {
-List alchemiaPlants = List.of(
+List<Block> alchemiaPlants = List.of(
 getBlockOrFallback("alchemia:herb_bloodthorn_seed", Blocks.POPPY),
 getBlockOrFallback("alchemia:herb_coldleaf_seed", Blocks.CORNFLOWER),
 getBlockOrFallback("alchemia:herb_druids_rosemary_seed", Blocks.FERN),
@@ -286,12 +286,12 @@ MOD_ID + "_world"
 }
 public static class SnapeEntity extends TamableAnimal implements RangedAttackMob {
 public enum JobMode { NONE, GUARD, BREW, FARM, WOODCUT, FLOWERS, COLLECT_BLOCK }
-private static final EntityDataAccessor ROMANCED =
-SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.BOOLEAN);
-private static final EntityDataAccessor MODE =
-SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.BYTE);
-private static final EntityDataAccessor TARGET_BLOCK_ID =
-SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.STRING);
+        private static final EntityDataAccessor<Boolean> ROMANCED =
+                SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.BOOLEAN);
+        private static final EntityDataAccessor<Byte> MODE =
+                SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.BYTE);
+        private static final EntityDataAccessor<String> TARGET_BLOCK_ID =
+                SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.STRING);
 int workScanCooldown = 0;
 int brewCooldown = 100;
 private int kissCooldown = 0;
@@ -390,7 +390,7 @@ super.readAdditionalSaveData(tag);
 setRomanced(tag.getBoolean("Romanced"));
 byte m = tag.getByte("JobMode");
 if (m >= 0 && m < JobMode.values().length) setJobMode(JobMode.values()[m]);
-this.dataTracker.set(TARGET_BLOCK_ID, tag.getString("TargetBlock"));
+this.entityData.set(TARGET_BLOCK_ID, tag.getString("TargetBlock"));
 if (tag.contains("HomeX")) {
 homePos = new BlockPos(tag.getInt("HomeX"), tag.getInt("HomeY"), tag.getInt("HomeZ"));
 }
@@ -425,7 +425,7 @@ this.stopSleeping();
 // Actively hunt nearby hostiles at night when staying at base
 if (this.isOrderedToSit() && !this.level().isDay() && this.getTarget() == null && this.tickCount % 20 == 0) {
 AABB box = this.getBoundingBox().inflate(20.0, 6.0, 20.0);
-List hostiles = this.level().getEntitiesOfClass(Mob.class, box,
+List<Mob> hostiles = this.level().getEntitiesOfClass(Mob.class, box,
 m -> m.isAlive() && m instanceof Enemy);
 hostiles.stream().min(Comparator.comparingDouble(this::distanceToSqr))
 .ifPresent(this::setTarget);
@@ -472,7 +472,7 @@ private static final String[] TONI_SUPPORT_SPELLS = {
 "toniwizardry:sanctuary", "toniwizardry:storm_step", "toniwizardry:thunder_ward",
 "toniwizardry:void_step", "toniwizardry:void_ward"
 };
-        private boolean castToniSpell(String spellId, LivingEntity target) {
+                private boolean castToniSpell(String spellId, LivingEntity target) {
             try {
                 Class<?> spellsCls = Class.forName("net.tonicarter.tonimagic.api.Spells");
                 Object spellObj = null;
