@@ -875,7 +875,7 @@ Potions.STRENGTH,
 Potions.FIRE_RESISTANCE,
 Potions.NIGHT_VISION
 );
-Holder chosen = potions.get(snape.random.nextInt(potions.size()));
+Holder chosen = potions.get(snape.getRandom().nextInt(potions.size()));
 return PotionContents.createItemStack(Items.POTION, chosen);
 }
 private void storeOrDropPotion(Level world, BlockPos stationPos, ItemStack potion) {
