@@ -137,7 +137,7 @@ public class SeverusSnapeMod {
         return fallback;
     }
 
-    private static void generateSnapeHouseAndSpawn(ServerLevel world) {
+        private static void generateSnapeHouseAndSpawn(ServerLevel world) {
         BlockPos spawn = world.getSharedSpawnPos();
         BlockPos base = findBuildBase(world, spawn.offset(128, 0, 128));
         buildHouse(world, base);
@@ -151,15 +151,49 @@ public class SeverusSnapeMod {
             snape.setPersistenceRequired();
             world.addFreshEntity(snape);
         }
+
+        world.players().forEach(p -> p.sendSystemMessage(
+                Component.literal("Severus Snape's cottage generated at X: " + base.getX() + ", Y: " + base.getY() + ", Z: " + base.getZ())
+        ));
     }
 
-       private static BlockPos findBuildBase(ServerLevel world, BlockPos near) {
-        int x = near.getX();
-        int z = near.getZ();
-        world.getChunk(x >> 4, z >> 4);
-        int y = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-        return new BlockPos(x, y, z);
+    private static BlockPos findBuildBase(ServerLevel world, BlockPos near) {
+        int startX = near.getX();
+        int startZ = near.getZ();
+
+        for (int radius = 0; radius <= 512; radius += 16) {
+            for (int dx = -radius; dx <= radius; dx += 16) {
+                for (int dz = -radius; dz <= radius; dz += 16) {
+                    if (Math.abs(dx) != radius && Math.abs(dz) != radius) continue;
+                    int x = startX + dx;
+                    int z = startZ + dz;
+                    world.getChunk(x >> 4, z >> 4);
+                    int y = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                    BlockPos ground = new BlockPos(x, y - 1, z);
+                    BlockState groundState = world.getBlockState(ground);
+
+                    if (groundState.getFluidState().isEmpty() && groundState.isSolid()) {
+                        for (int bx = 0; bx < 7; bx++) {
+                            for (int bz = 0; bz <= 11; bz++) {
+                                for (int by = -1; by >= -4; by--) {
+                                    BlockPos below = new BlockPos(x + bx, y + by, z + bz);
+                                    if (!world.getBlockState(below).isSolid()) {
+                                        setBlock(world, below, Blocks.COBBLESTONE.defaultBlockState());
+                                    }
+                                }
+                            }
+                        }
+                        return new BlockPos(x, y, z);
+                    }
+                }
+            }
+        }
+
+        world.getChunk(startX >> 4, startZ >> 4);
+        int y = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, startX, startZ);
+        return new BlockPos(startX, y, startZ);
     }
+
 
     private static void setBlock(ServerLevel world, BlockPos pos, BlockState state) {
         world.setBlock(pos, state, Block.UPDATE_ALL);
@@ -188,7 +222,8 @@ public class SeverusSnapeMod {
                 for (int dy = 1; dy <= height; dy++) {
                     BlockPos w = base.offset(dx, dy, dz);
                     boolean isEdge = dx == 0 || dz == 0 || dx == width - 1 || dz == depth - 1;
-                    if (isEdge && dy <= 3) {
+                    if (isEdge && dy <= 4) {
+
                         if (dx == width / 2 && dz == 0 && dy <= 2) {
                             setBlock(world, w, Blocks.AIR.defaultBlockState());
                         } else if ((dx == 1 || dx == width - 2) && (dz == depth - 1) && dy == 2) {
@@ -204,7 +239,7 @@ public class SeverusSnapeMod {
         }
 
         // Roof
-        BlockState roofSlab = Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+        BlockState roofSlab = Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
         for (int dx = -1; dx <= width; dx++) {
             for (int dz = -1; dz <= depth; dz++) {
                 setBlock(world, base.offset(dx, height + 1, dz), roofSlab);
