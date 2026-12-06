@@ -298,6 +298,20 @@ setBlock(world, base.offset(5, 1, 5), alchemyMortar.defaultBlockState());
 setBlock(world, base.offset(4, 1, 5), alchemyCabinet.defaultBlockState());
 setBlock(world, base.offset(2, 1, 5), Blocks.CRAFTING_TABLE.defaultBlockState());
 setBlock(world, base.offset(3, 3, 3), Blocks.LANTERN.defaultBlockState());
+                // Front door steps (doorway is at dx = 3, dz = 0)
+        BlockState frontStep = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH);
+        for (int dy = 0; dy <= 2; dy++) {
+            setBlock(world, base.offset(3, dy, -1), Blocks.AIR.defaultBlockState());
+            setBlock(world, base.offset(3, dy, -2), Blocks.AIR.defaultBlockState());
+        }
+        setBlock(world, base.offset(3, -1, -1), Blocks.COBBLESTONE.defaultBlockState());
+        setBlock(world, base.offset(3, 0, -1), frontStep);
+
+        if (!world.getBlockState(base.offset(3, -1, -2)).isSolid()) {
+            setBlock(world, base.offset(3, -2, -2), Blocks.COBBLESTONE.defaultBlockState());
+            setBlock(world, base.offset(3, -1, -2), frontStep);
+        }
+
 }
 private static void buildGarden(ServerLevel world, BlockPos base) {
 List<Block> alchemiaPlants = List.of(
@@ -313,22 +327,27 @@ getBlockOrFallback("alchemia:flower_boombloom_seed", Blocks.DANDELION)
 );
 int idx = 0;
 for (int dx = 0; dx < 7; dx++) {
-for (int dz = 7; dz <= 11; dz++) {
-BlockPos ground = base.offset(dx, 0, dz);
-BlockPos above = base.offset(dx, 1, dz);
-boolean border = dx == 0 || dx == 6 || dz == 11;
-if (border) {
-setBlock(world, ground, Blocks.GRASS_BLOCK.defaultBlockState());
-if (dx == 3 && dz == 11) {
-setBlock(world, above, Blocks.SPRUCE_FENCE_GATE.defaultBlockState());
-} else {
-setBlock(world, above, Blocks.SPRUCE_FENCE.defaultBlockState());
-}
-} else if (dx == 3 && dz == 9) {
-setBlock(world, ground.below(), Blocks.DIRT.defaultBlockState());
-setBlock(world, ground, Blocks.WATER.defaultBlockState());
-setBlock(world, above, Blocks.AIR.defaultBlockState());
-} else {
+            for (int dz = 7; dz <= 11; dz++) {
+                for (int dy = 1; dy <= 4; dy++) {
+                    setBlock(world, base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+
+                BlockPos ground = base.offset(dx, 0, dz);
+                BlockPos above = base.offset(dx, 1, dz);
+                boolean border = dx == 0 || dx == 6 || dz == 11;
+                if (border) {
+                    setBlock(world, ground, Blocks.GRASS_BLOCK.defaultBlockState());
+                    if (dx == 3 && dz == 11) {
+                        setBlock(world, above, Blocks.SPRUCE_FENCE_GATE.defaultBlockState());
+                    } else {
+                        setBlock(world, above, Blocks.SPRUCE_FENCE.defaultBlockState());
+                    }
+                } else if (dx == 3 && dz == 9) {
+                    setBlock(world, ground.below(), Blocks.DIRT.defaultBlockState());
+                    setBlock(world, ground, Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.WATERLOGGED, true));
+                    setBlock(world, above, Blocks.AIR.defaultBlockState());
+                } else {
+
 Block plant = alchemiaPlants.get(idx % alchemiaPlants.size());
 idx++;
 setBlock(world, ground, (plant instanceof CropBlock)
