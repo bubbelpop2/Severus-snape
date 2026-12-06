@@ -361,30 +361,7 @@ int idx = 0;
         BlockPos waterPos = base.offset(3, 0, 9);
         world.setBlock(waterPos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
 
-                boolean border = dx == 0 || dx == 6 || dz == 11;
-                if (border) {
-                    setBlock(world, ground, Blocks.GRASS_BLOCK.defaultBlockState());
-                    if (dx == 3 && dz == 11) {
-                        setBlock(world, above, Blocks.SPRUCE_FENCE_GATE.defaultBlockState());
-                    } else {
-                        setBlock(world, above, Blocks.SPRUCE_FENCE.defaultBlockState());
-                    }
-                } else if (dx == 3 && dz == 9) {
-                    setBlock(world, ground.below(), Blocks.DIRT.defaultBlockState());
-                    setBlock(world, ground, Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.WATERLOGGED, true));
-                    setBlock(world, above, Blocks.AIR.defaultBlockState());
-                } else {
-
-Block plant = alchemiaPlants.get(idx % alchemiaPlants.size());
-idx++;
-setBlock(world, ground, (plant instanceof CropBlock)
-? Blocks.FARMLAND.defaultBlockState()
-: Blocks.GRASS_BLOCK.defaultBlockState());
-setBlock(world, above, plant.defaultBlockState());
-}
-}
-}
-}
+              }
 public static class SnapeWorldState extends SavedData {
 public boolean generated = false;
 public static SnapeWorldState create() {
