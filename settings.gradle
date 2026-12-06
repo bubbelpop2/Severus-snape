@@ -1,9 +1,6 @@
 pluginManagement {
     repositories {
-        maven { url 'https://maven.fabricmc.net/' }
-        mavenCentral()
         gradlePluginPortal()
+        maven { url = 'https://neoforged.net' }
     }
 }
-
-rootProject.name = 'severus_snape'
