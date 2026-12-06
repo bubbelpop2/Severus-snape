@@ -326,7 +326,7 @@ getBlockOrFallback("alchemia:flower_spellbloom_seed", Blocks.OXEYE_DAISY),
 getBlockOrFallback("alchemia:flower_boombloom_seed", Blocks.DANDELION)
 );
 int idx = 0;
-for (int dx = 0; dx < 7; dx++) {
+        for (int dx = 0; dx < 7; dx++) {
             for (int dz = 7; dz <= 11; dz++) {
                 for (int dy = 1; dy <= 4; dy++) {
                     setBlock(world, base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
@@ -334,6 +334,33 @@ for (int dx = 0; dx < 7; dx++) {
 
                 BlockPos ground = base.offset(dx, 0, dz);
                 BlockPos above = base.offset(dx, 1, dz);
+                boolean border = dx == 0 || dx == 6 || dz == 11;
+                if (border) {
+                    setBlock(world, ground, Blocks.GRASS_BLOCK.defaultBlockState());
+                    if (dx == 3 && dz == 11) {
+                        setBlock(world, above, Blocks.SPRUCE_FENCE_GATE.defaultBlockState());
+                    } else {
+                        setBlock(world, above, Blocks.SPRUCE_FENCE.defaultBlockState());
+                    }
+                } else if (dx == 3 && dz == 9) {
+                    // Temporary placeholder for the center water hole (replaced by WATER below)
+                    setBlock(world, ground.below(), Blocks.DIRT.defaultBlockState());
+                    setBlock(world, ground, Blocks.DIRT.defaultBlockState());
+                    setBlock(world, above, Blocks.AIR.defaultBlockState());
+                } else {
+                    Block plant = alchemiaPlants.get(idx % alchemiaPlants.size());
+                    idx++;
+                    setBlock(world, ground.below(), Blocks.DIRT.defaultBlockState());
+                    setBlock(world, ground, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7));
+                    setBlock(world, above, plant.defaultBlockState());
+                }
+            }
+        }
+
+        // Replace the center placeholder with a single water source block flush with the farmland
+        BlockPos waterPos = base.offset(3, 0, 9);
+        world.setBlock(waterPos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+
                 boolean border = dx == 0 || dx == 6 || dz == 11;
                 if (border) {
                     setBlock(world, ground, Blocks.GRASS_BLOCK.defaultBlockState());
