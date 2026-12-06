@@ -171,7 +171,7 @@ public class SeverusSnapeMod {
 
         for (int dx = 0; dx < width; dx++) {
             for (int dz = 0; dz < depth; dz++) {
-                setBlock(world, base.offset(dx, 0, dz), floor.getDefaultState());
+                setBlock(world, base.offset(dx, 0, dz), floor.defaultBlockState());
                 for (int dy = 1; dy <= height; dy++) {
                     BlockPos w = base.offset(dx, dy, dz);
                     boolean isEdge = dx == 0 || dz == 0 || dx == width - 1 || dz == depth - 1;
@@ -179,9 +179,9 @@ public class SeverusSnapeMod {
                         if (dx == width / 2 && dz == 0 && dy <= 2) {
                             setBlock(world, w, Blocks.AIR.defaultBlockState());
                         } else if ((dx == 1 || dx == width - 2) && (dz == depth - 1) && dy == 2) {
-                            setBlock(world, w, glass.getDefaultState());
+                            setBlock(world, w, glass.defaultBlockState());
                         } else if ((dz == 1 || dz == depth - 2) && (dx == 0 || dx == width - 1) && dy == 2) {
-                            setBlock(world, w, glass.getDefaultState());
+                            setBlock(world, w, glass.gdefaultBlockState());
                         } else {
                             setBlock(world, w, (dx % 2 == 0 && dz % 2 == 0) ? corner.defaultBlockState() : wall.defaultBlockState());
                         }
