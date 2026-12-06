@@ -742,22 +742,25 @@ world.destroyBlock(pos, true, snape);
 }
 }
 }
-@EventBusSubscriber(modid = MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-public static class ClientEvents {
-@SubscribeEvent
-public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-event.registerEntityRenderer(SNAPE_ENTITY_TYPE.get(), SnapeRenderer::new);
-}
-}
-     private static final ResourceLocation SNAPE_TEXTURE =
-             ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/entity/snape.png");
+    @EventBusSubscriber(modid = MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static class ClientEvents {
+        @SubscribeEvent
+        public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+            event.registerEntityRenderer(SNAPE_ENTITY_TYPE.get(), SnapeRenderer::new);
+        }
+    }
 
-public SnapeRenderer(EntityRendererProvider.Context ctx) {
-super(ctx, new PlayerModel<>(ctx.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
-}
-@Override
-public ResourceLocation getTextureLocation(SnapeEntity entity) {
-return SNAPE_TEXTURE;
-}
-}
+    public static class SnapeRenderer extends MobRenderer<SnapeEntity, PlayerModel<SnapeEntity>> {
+        private static final ResourceLocation SNAPE_TEXTURE =
+                ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/entity/snape.png");
+
+        public SnapeRenderer(EntityRendererProvider.Context ctx) {
+            super(ctx, new PlayerModel<>(ctx.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(SnapeEntity entity) {
+            return SNAPE_TEXTURE;
+        }
+    }
 }
