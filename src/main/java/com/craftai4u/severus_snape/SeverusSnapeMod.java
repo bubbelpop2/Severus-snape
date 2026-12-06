@@ -216,7 +216,7 @@ setBlock(world, base.offset(3, 3, 3), Blocks.LANTERN.defaultBlockState());
 }
 private static void buildGarden(ServerLevel world, BlockPos base) {
 // Small fenced garden behind his house (dz = 7 to 11) with Alchemia herbs & flowers
-List alchemiaPlants = List.of(
+        List<Block> alchemiaPlants = List.of(
 getBlockOrFallback("alchemia:herb_bloodthorn_seed", Blocks.POPPY),
 getBlockOrFallback("alchemia:herb_coldleaf_seed", Blocks.CORNFLOWER),
 getBlockOrFallback("alchemia:herb_druids_rosemary_seed", Blocks.FERN),
@@ -277,12 +277,12 @@ MOD_ID + "_world"
 }
 public static class SnapeEntity extends TamableAnimal implements RangedAttackMob {
 public enum JobMode { NONE, GUARD, FARM, WOODCUT, FLOWERS, COLLECT_BLOCK }
-private static final EntityDataAccessor ROMANCED =
-SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.BOOLEAN);
-private static final EntityDataAccessor MODE =
-SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.BYTE);
-private static final EntityDataAccessor TARGET_BLOCK_ID =
-SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.STRING);
+        private static final EntityDataAccessor<Boolean> ROMANCED =
+                SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.BOOLEAN);
+        private static final EntityDataAccessor<Byte> MODE =
+                SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.BYTE);
+        private static final EntityDataAccessor<String> TARGET_BLOCK_ID =
+                SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.STRING);
 int workScanCooldown = 0;
 private int kissCooldown = 0;
 private int crouchSyncTicks = 0;
