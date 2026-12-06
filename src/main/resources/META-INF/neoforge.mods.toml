@@ -1,0 +1,23 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="severus_snape"
+version="1.0.0"
+displayName="Severus Snape Companion"
+description="Severus Snape companion mod with Alchemia & TONI's Wizardry compatibility."
+
+[[dependencies.severus_snape]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.severus_snape]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="BOTH"
