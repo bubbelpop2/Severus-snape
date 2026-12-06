@@ -220,10 +220,6 @@ public class SeverusSnapeMod {
     }
 
 
-        world.getChunk(startX >> 4, startZ >> 4);
-        int y = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, startX, startZ);
-        return new BlockPos(startX, y, startZ);
-    }
 
 
     private static void setBlock(ServerLevel world, BlockPos pos, BlockState state) {
