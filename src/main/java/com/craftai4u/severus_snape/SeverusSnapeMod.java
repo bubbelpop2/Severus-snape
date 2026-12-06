@@ -740,15 +740,15 @@ public static void registerRenderers(EntityRenderersEvent.RegisterRenderers even
 event.registerEntityRenderer(SNAPE_ENTITY_TYPE.get(), SnapeRenderer::new);
 }
 }
-public static class SnapeRenderer extends MobRenderer<SnapeEntity, PlayerModel> {
-private static final ResourceLocation STEVE_TEXTURE =
-ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
+     private static final ResourceLocation SNAPE_TEXTURE =
+             ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/entity/snape.png");
+
 public SnapeRenderer(EntityRendererProvider.Context ctx) {
 super(ctx, new PlayerModel<>(ctx.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
 }
 @Override
 public ResourceLocation getTextureLocation(SnapeEntity entity) {
-return STEVE_TEXTURE;
+return SNAPE_TEXTURE;
 }
 }
 }
