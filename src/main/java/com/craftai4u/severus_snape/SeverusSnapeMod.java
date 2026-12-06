@@ -439,34 +439,93 @@ class SnapeEntity extends TameableEntity implements RangedAttackMob {
         }
     }
 
+    private static final String[] TONI_ATTACK_SPELLS = {
+        "toniwizardry:arcane_barrage", "toniwizardry:arcane_ray", "toniwizardry:blizzard",
+        "toniwizardry:fireball", "toniwizardry:frost_nova", "toniwizardry:life_drain",
+        "toniwizardry:lightning", "toniwizardry:magic_missile", "toniwizardry:meteor",
+        "toniwizardry:raise_dead", "toniwizardry:thunderstorm", "toniwizardry:arcane_flame",
+        "toniwizardry:arcane_pillars", "toniwizardry:arcane_volley", "toniwizardry:arcane_wave",
+        "toniwizardry:blood_nova", "toniwizardry:chain_storm", "toniwizardry:chaos_barrage",
+        "toniwizardry:chaos_bolt", "toniwizardry:chaos_storm", "toniwizardry:fire_barrage",
+        "toniwizardry:frost_siphon", "toniwizardry:frost_storm", "toniwizardry:hex",
+        "toniwizardry:meteor_swarm", "toniwizardry:soul_siphon", "toniwizardry:starfall",
+        "toniwizardry:void_bolt", "toniwizardry:void_collapse", "toniwizardry:void_rift",
+        "toniwizardry:void_volley"
+    };
+
+    private static final String[] TONI_SUPPORT_SPELLS = {
+        "toniwizardry:arcane_shield", "toniwizardry:blink", "toniwizardry:heal",
+        "toniwizardry:arcane_step", "toniwizardry:arcane_ward", "toniwizardry:chaos_ward",
+        "toniwizardry:frost_armor", "toniwizardry:frost_step", "toniwizardry:mending_step",
+        "toniwizardry:sanctuary", "toniwizardry:storm_step", "toniwizardry:thunder_ward",
+        "toniwizardry:void_step", "toniwizardry:void_ward"
+    };
+
+    private boolean castToniSpell(String spellId, LivingEntity target) {
+        try {
+            Class<?> spellsCls = Class.forName("net.tonicarter.tonimagic.api.Spells");
+            Object spellObj = null;
+            for (var m : spellsCls.getMethods()) {
+                if (m.getParameterCount() == 1 && (m.getName().equals("get") || m.getName().equals("byId") || m.getName().equals("find"))) {
+                    Class<?> p = m.getParameterTypes()[0];
+                    Object arg = (p == String.class) ? spellId : new Identifier(spellId);
+                    spellObj = m.invoke(null, arg);
+                    if (spellObj != null) break;
+                }
+            }
+            if (spellObj == null) return false;
+
+            // Try MobSpells.cast(...) first, then Casting.cast(...)
+            String[] helperClasses = {
+                "net.tonicarter.tonimagic.api.MobSpells",
+                "net.tonicarter.tonimagic.cast.Casting"
+            };
+            for (String clsName : helperClasses) {
+                Class<?> helper = Class.forName(clsName);
+                for (var m : helper.getMethods()) {
+                    if (!m.getName().toLowerCase().contains("cast")) continue;
+                    Class<?>[] params = m.getParameterTypes();
+                    if (params.length == 3 && params[0].isInstance(this.getWorld()) && params[1].isInstance(this) && params[2].isInstance(spellObj)) {
+                        m.invoke(null, this.getWorld(), this, spellObj);
+                        return true;
+                    }
+                    if (params.length == 4 && params[0].isInstance(this.getWorld()) && params[1].isInstance(this) && params[2].isInstance(target) && params[3].isInstance(spellObj)) {
+                        m.invoke(null, this.getWorld(), this, target, spellObj);
+                        return true;
+                    }
+                    if (params.length == 2 && params[0].isInstance(this) && params[1].isInstance(spellObj)) {
+                        m.invoke(null, this, spellObj);
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
     @Override
     public void shootAt(LivingEntity target, float pullProgress) {
         if (target == null || !this.canSee(target)) return;
         World world = this.getWorld();
         if (!world.isClient) {
-            Vec3d from = this.getEyePos();
-            Vec3d to = target.getEyePos();
-            Vec3d dir = to.subtract(from).normalize();
-            SmallFireballEntity fireball = new SmallFireballEntity(world, this, dir.x, dir.y, dir.z);
-            fireball.setPosition(from.x, from.y, from.z);
-            world.spawnEntity(fireball);
-            if (FabricLoader.getInstance().isModLoaded("irons_spellbooks")) {
-                // Add some extra magical flair using vanilla evoker fangs around the target
-                double baseX = target.getX();
-                double baseZ = target.getZ();
-                double y = target.getY();
-                for (int i = 0; i < 3; i++) {
-                    double angle = this.random.nextDouble() * Math.PI * 2.0;
-                    double r = 1.0 + i * 0.5;
-                    double fx = baseX + Math.cos(angle) * r;
-                    double fz = baseZ + Math.sin(angle) * r;
-                    EvokerFangsEntity fangs = new EvokerFangsEntity(world, fx, y, fz, 0, 10, null);
-                    world.spawnEntity(fangs);
-                }
+            this.lookAt(net.minecraft.command.argument.EntityAnchorArgumentType.EntityAnchor.EYES, target.getEyePos());
+
+            String spellId = (this.getHealth() < this.getMaxHealth() * 0.7f && this.random.nextFloat() < 0.25f)
+                ? TONI_SUPPORT_SPELLS[this.random.nextInt(TONI_SUPPORT_SPELLS.length)]
+                : TONI_ATTACK_SPELLS[this.random.nextInt(TONI_ATTACK_SPELLS.length)];
+
+            // Cast via TONI's Magic Lib API if installed, otherwise fall back to vanilla fireball
+            if (!castToniSpell(spellId, target)) {
+                Vec3d from = this.getEyePos();
+                Vec3d to = target.getEyePos();
+                Vec3d dir = to.subtract(from).normalize();
+                SmallFireballEntity fireball = new SmallFireballEntity(world, this, dir.x, dir.y, dir.z);
+                fireball.setPosition(from.x, from.y, from.z);
+                world.spawnEntity(fireball);
             }
-            world.playSound(null, this.getBlockPos(), SoundEvents.ENTITY_EVOKER_CAST_SPELL, SoundCategory.HOSTILE, 0.7f, 1.0f);
         }
     }
+
 
     @Override
     public ActionResult interactMob(PlayerEntity player, Hand hand) {
