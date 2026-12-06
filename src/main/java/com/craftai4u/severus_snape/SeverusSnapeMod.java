@@ -472,38 +472,47 @@ private static final String[] TONI_SUPPORT_SPELLS = {
 "toniwizardry:sanctuary", "toniwizardry:storm_step", "toniwizardry:thunder_ward",
 "toniwizardry:void_step", "toniwizardry:void_ward"
 };
-private boolean castToniSpell(String spellId, LivingEntity target) {
-try {
-Class p = m.getParameterTypes()[0];
-Object arg = (p == String.class) ? spellId : ResourceLocation.tryParse(spellId);
-spellObj = m.invoke(null, arg);
-if (spellObj != null) break;
-}
-}
-if (spellObj == null) return false;
-String[] helperClasses = {
-"net.tonicarter.tonimagic.api.MobSpells",
-"net.tonicarter.tonimagic.cast.Casting"
-};
-for (String clsName : helperClasses) {
-Class[] params = m.getParameterTypes();
-if (params.length == 3 && params[0].isInstance(this.level()) && params[1].isInstance(this) && params[2].isInstance(spellObj)) {
-m.invoke(null, this.level(), this, spellObj);
-return true;
-}
-if (params.length == 4 && params[0].isInstance(this.level()) && params[1].isInstance(this) && params[2].isInstance(target) && params[3].isInstance(spellObj)) {
-m.invoke(null, this.level(), this, target, spellObj);
-return true;
-}
-if (params.length == 2 && params[0].isInstance(this) && params[1].isInstance(spellObj)) {
-m.invoke(null, this, spellObj);
-return true;
-}
-}
-}
-} catch (Throwable ignored) {}
-return false;
-}
+        private boolean castToniSpell(String spellId, LivingEntity target) {
+            try {
+                Class<?> spellsCls = Class.forName("net.tonicarter.tonimagic.api.Spells");
+                Object spellObj = null;
+                for (var m : spellsCls.getMethods()) {
+                    if (m.getParameterCount() == 1 && (m.getName().equals("get") || m.getName().equals("byId") || m.getName().equals("find"))) {
+                        Class<?> p = m.getParameterTypes()[0];
+                        Object arg = (p == String.class) ? spellId : ResourceLocation.tryParse(spellId);
+                        spellObj = m.invoke(null, arg);
+                        if (spellObj != null) break;
+                    }
+                }
+                if (spellObj == null) return false;
+
+                String[] helperClasses = {
+                        "net.tonicarter.tonimagic.api.MobSpells",
+                        "net.tonicarter.tonimagic.cast.Casting"
+                };
+                for (String clsName : helperClasses) {
+                    Class<?> helper = Class.forName(clsName);
+                    for (var m : helper.getMethods()) {
+                        if (!m.getName().toLowerCase().contains("cast")) continue;
+                        Class<?>[] params = m.getParameterTypes();
+                        if (params.length == 3 && params[0].isInstance(this.level()) && params[1].isInstance(this) && params[2].isInstance(spellObj)) {
+                            m.invoke(null, this.level(), this, spellObj);
+                            return true;
+                        }
+                        if (params.length == 4 && params[0].isInstance(this.level()) && params[1].isInstance(this) && params[2].isInstance(target) && params[3].isInstance(spellObj)) {
+                            m.invoke(null, this.level(), this, target, spellObj);
+                            return true;
+                        }
+                        if (params.length == 2 && params[0].isInstance(this) && params[1].isInstance(spellObj)) {
+                            m.invoke(null, this, spellObj);
+                            return true;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {}
+            return false;
+        }
+
 @Override
 public void performRangedAttack(LivingEntity target, float distanceFactor) {
 if (target == null || !this.hasLineOfSight(target)) return;
