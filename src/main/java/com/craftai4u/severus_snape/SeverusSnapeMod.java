@@ -1,13 +1,13 @@
 package com.craftai4u.severus_snape;
 
-import com.mojang.serialization.Codec;
-import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -23,6 +23,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -31,26 +32,32 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.OwnerHurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.OwnerHurtTargetGoal;
-import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.SmallFireball;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
@@ -60,6 +67,8 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -152,7 +161,6 @@ public class SeverusSnapeMod {
         Block corner = Blocks.STONE_BRICKS;
         Block glass = Blocks.GLASS_PANE;
 
-        // Clear area above & build foundation/walls
         for (int dx = -1; dx <= width; dx++) {
             for (int dz = -1; dz <= depth + 5; dz++) {
                 for (int dy = 1; dy <= height + 2; dy++) {
@@ -163,21 +171,19 @@ public class SeverusSnapeMod {
 
         for (int dx = 0; dx < width; dx++) {
             for (int dz = 0; dz < depth; dz++) {
-                setBlock(world, base.offset(dx, 0, dz), floor.defaultBlockState());
+                setBlock(world, base.offset(dx, 0, dz), floor.getDefaultState());
                 for (int dy = 1; dy <= height; dy++) {
                     BlockPos w = base.offset(dx, dy, dz);
                     boolean isEdge = dx == 0 || dz == 0 || dx == width - 1 || dz == depth - 1;
-                    if (isEdge) {
-                        if (dy <= 3) {
-                            if (dx == width / 2 && dz == 0 && dy <= 2) {
-                                setBlock(world, w, Blocks.AIR.defaultBlockState());
-                            } else if ((dx == 1 || dx == width - 2) && (dz == depth - 1) && dy == 2) {
-                                setBlock(world, w, glass.defaultBlockState());
-                            } else if ((dz == 1 || dz == depth - 2) && (dx == 0 || dx == width - 1) && dy == 2) {
-                                setBlock(world, w, glass.defaultBlockState());
-                            } else {
-                                setBlock(world, w, (dx % 2 == 0 && dz % 2 == 0) ? corner.defaultBlockState() : wall.defaultBlockState());
-                            }
+                    if (isEdge && dy <= 3) {
+                        if (dx == width / 2 && dz == 0 && dy <= 2) {
+                            setBlock(world, w, Blocks.AIR.defaultBlockState());
+                        } else if ((dx == 1 || dx == width - 2) && (dz == depth - 1) && dy == 2) {
+                            setBlock(world, w, glass.getDefaultState());
+                        } else if ((dz == 1 || dz == depth - 2) && (dx == 0 || dx == width - 1) && dy == 2) {
+                            setBlock(world, w, glass.getDefaultState());
+                        } else {
+                            setBlock(world, w, (dx % 2 == 0 && dz % 2 == 0) ? corner.defaultBlockState() : wall.defaultBlockState());
                         }
                     }
                 }
@@ -192,31 +198,34 @@ public class SeverusSnapeMod {
             }
         }
 
-        // Front Door (Facing South at dz = 0)
+        // Front Door
         BlockPos doorBase = base.offset(width / 2, 1, 0);
         setBlock(world, doorBase, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
         setBlock(world, doorBase.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
 
-        // Interior Library & Potions Lab (Uses Alchemia stations if installed!)
+        // Library & Black Bed
         setBlock(world, base.offset(1, 1, 1), Blocks.BOOKSHELF.defaultBlockState());
         setBlock(world, base.offset(1, 2, 1), Blocks.BOOKSHELF.defaultBlockState());
         setBlock(world, base.offset(1, 1, 2), Blocks.BOOKSHELF.defaultBlockState());
         setBlock(world, base.offset(1, 2, 2), Blocks.BOOKSHELF.defaultBlockState());
         setBlock(world, base.offset(5, 1, 1), Blocks.BOOKSHELF.defaultBlockState());
         setBlock(world, base.offset(5, 2, 1), Blocks.BOOKSHELF.defaultBlockState());
-
-        Block alchemyCauldron = getBlockOrFallback("alchemia:alchemical_cauldron", Blocks.WATER_CAULDRON);
-        Block alchemyMortar = getBlockOrFallback("alchemia:mortar", Blocks.BREWING_STAND);
+        BlockPos bedFoot = base.offset(1, 1, 4);
+BlockPos bedHead = base.offset(1, 1, 5);
+setBlock(world, bedFoot, Blocks.BLACK_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH).setValue(BedBlock.PART, BedPart.FOOT));
+setBlock(world, bedHead, Blocks.BLACK_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH).setValue(BedBlock.PART, BedPart.HEAD));
+// Alchemia Potions Lab
+Block alchemyCauldron = getBlockOrFallback("alchemia:alchemical_cauldron", Blocks.WATER_CAULDRON);
+Block alchemyMortar = getBlockOrFallback("alchemia:mortar", Blocks.BREWING_STAND);
 Block alchemyCabinet = getBlockOrFallback("alchemia:alchemical_cabinet", Blocks.CHEST);
 setBlock(world, base.offset(5, 1, 4), alchemyCauldron.defaultBlockState());
 setBlock(world, base.offset(5, 1, 5), alchemyMortar.defaultBlockState());
 setBlock(world, base.offset(4, 1, 5), alchemyCabinet.defaultBlockState());
-setBlock(world, base.offset(1, 1, 5), Blocks.CRAFTING_TABLE.defaultBlockState());
+setBlock(world, base.offset(2, 1, 5), Blocks.CRAFTING_TABLE.defaultBlockState());
 setBlock(world, base.offset(3, 3, 3), Blocks.LANTERN.defaultBlockState());
 }
 private static void buildGarden(ServerLevel world, BlockPos base) {
-// Small fenced garden behind his house (dz = 7 to 11) with Alchemia herbs & flowers
-        List<Block> alchemiaPlants = List.of(
+List alchemiaPlants = List.of(
 getBlockOrFallback("alchemia:herb_bloodthorn_seed", Blocks.POPPY),
 getBlockOrFallback("alchemia:herb_coldleaf_seed", Blocks.CORNFLOWER),
 getBlockOrFallback("alchemia:herb_druids_rosemary_seed", Blocks.FERN),
@@ -276,14 +285,15 @@ MOD_ID + "_world"
 }
 }
 public static class SnapeEntity extends TamableAnimal implements RangedAttackMob {
-public enum JobMode { NONE, GUARD, FARM, WOODCUT, FLOWERS, COLLECT_BLOCK }
-        private static final EntityDataAccessor<Boolean> ROMANCED =
-                SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.BOOLEAN);
-        private static final EntityDataAccessor<Byte> MODE =
-                SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.BYTE);
-        private static final EntityDataAccessor<String> TARGET_BLOCK_ID =
-                SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.STRING);
+public enum JobMode { NONE, GUARD, BREW, FARM, WOODCUT, FLOWERS, COLLECT_BLOCK }
+private static final EntityDataAccessor ROMANCED =
+SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.BOOLEAN);
+private static final EntityDataAccessor MODE =
+SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.BYTE);
+private static final EntityDataAccessor TARGET_BLOCK_ID =
+SynchedEntityData.defineId(SnapeEntity.class, EntityDataSerializers.STRING);
 int workScanCooldown = 0;
+int brewCooldown = 100;
 private int kissCooldown = 0;
 private int crouchSyncTicks = 0;
 private BlockPos homePos = null;
@@ -300,11 +310,11 @@ return Mob.createMobAttributes()
 @Override
 protected void registerGoals() {
 this.goalSelector.addGoal(0, new FloatGoal(this));
-this.goalSelector.addGoal(1, new SitWhenOrderedToGoal(this));
-this.goalSelector.addGoal(2, new RangedAttackGoal(this, 1.1, 35, 16.0f));
+this.goalSelector.addGoal(1, new RangedAttackGoal(this, 1.15, 30, 18.0f));
+this.goalSelector.addGoal(2, new SnapeSleepGoal(this));
 this.goalSelector.addGoal(3, new FollowOwnerGoal(this, 1.15, 6.0f, 2.0f));
 this.goalSelector.addGoal(4, new SnapeWorkGoal(this));
-this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.9));
+this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.85));
 this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8.0f));
 this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
 this.targetSelector.addGoal(1, new OwnerHurtByTargetGoal(this));
@@ -352,6 +362,16 @@ if (s == null || s.isEmpty()) return null;
 ResourceLocation rl = ResourceLocation.tryParse(s);
 return rl == null ? null : BuiltInRegistries.BLOCK.get(rl);
 }
+public boolean hasNearbyHostiles(double radius) {
+AABB box = this.getBoundingBox().inflate(radius, 6.0, radius);
+List hostiles = this.level().getEntitiesOfClass(Mob.class, box,
+m -> m.isAlive() && m instanceof Enemy);
+return !hostiles.isEmpty();
+}
+public boolean isPlayerWithinOneBlock() {
+Player nearest = this.level().getNearestPlayer(this, 1.5);
+return nearest != null && this.distanceToSqr(nearest) <= 1.25;
+}
 @Override
 public void addAdditionalSaveData(CompoundTag tag) {
 super.addAdditionalSaveData(tag);
@@ -370,7 +390,7 @@ super.readAdditionalSaveData(tag);
 setRomanced(tag.getBoolean("Romanced"));
 byte m = tag.getByte("JobMode");
 if (m >= 0 && m < JobMode.values().length) setJobMode(JobMode.values()[m]);
-this.entityData.set(TARGET_BLOCK_ID, tag.getString("TargetBlock"));
+this.dataTracker.set(TARGET_BLOCK_ID, tag.getString("TargetBlock"));
 if (tag.contains("HomeX")) {
 homePos = new BlockPos(tag.getInt("HomeX"), tag.getInt("HomeY"), tag.getInt("HomeZ"));
 }
@@ -379,7 +399,7 @@ homePos = new BlockPos(tag.getInt("HomeX"), tag.getInt("HomeY"), tag.getInt("Hom
 public boolean hurt(DamageSource source, float amount) {
 boolean res = super.hurt(source, amount);
 if (res && this.isAlive()) {
-this.setOrderedToSit(false);
+if (this.isSleeping()) this.stopSleeping();
 }
 return res;
 }
@@ -388,16 +408,33 @@ public void tick() {
 super.tick();
 if (!this.level().isClientSide) {
 if (kissCooldown > 0) kissCooldown--;
+if (brewCooldown > 0) brewCooldown--;
 if (crouchSyncTicks > 0) {
 crouchSyncTicks--;
 if (crouchSyncTicks == 0) {
 this.setShiftKeyDown(false);
-this.setPose(Pose.STANDING);
+if (!this.isSleeping()) this.setPose(Pose.STANDING);
 }
+}
+// Wake up immediately if hostile mobs appear at night or when day breaks
+if (this.isSleeping()) {
+if (this.level().isDay() || hasNearbyHostiles(20.0)) {
+this.stopSleeping();
+}
+}
+// Actively hunt nearby hostiles at night when staying at base
+if (this.isOrderedToSit() && !this.level().isDay() && this.getTarget() == null && this.tickCount % 20 == 0) {
+AABB box = this.getBoundingBox().inflate(20.0, 6.0, 20.0);
+List hostiles = this.level().getEntitiesOfClass(Mob.class, box,
+m -> m.isAlive() && m instanceof Enemy);
+hostiles.stream().min(Comparator.comparingDouble(this::distanceToSqr))
+.ifPresent(this::setTarget);
 }
 if (this.getOwner() instanceof Player owner) {
 // Crouch close when romanced -> Snape crouches, faces you, and spawns hearts
-if (isRomanced() && owner.isShiftKeyDown() && this.distanceTo(owner) < 1.1 && kissCooldown == 0) {
+if (isRomanced() && owner.isShiftKeyDown() && this.distanceTo(owner) < 1.2 && kissCooldown == 0) {
+if (this.isSleeping()) this.stopSleeping();
+this.getNavigation().stop();
 this.lookAt(EntityAnchorArgument.Anchor.EYES, owner.getEyePosition());
 this.setShiftKeyDown(true);
 this.setPose(Pose.CROUCHING);
@@ -435,50 +472,42 @@ private static final String[] TONI_SUPPORT_SPELLS = {
 "toniwizardry:sanctuary", "toniwizardry:storm_step", "toniwizardry:thunder_ward",
 "toniwizardry:void_step", "toniwizardry:void_ward"
 };
-        private boolean castToniSpell(String spellId, LivingEntity target) {
-            try {
-                Class<?> spellsCls = Class.forName("net.tonicarter.tonimagic.api.Spells");
-                Object spellObj = null;
-                for (var m : spellsCls.getMethods()) {
-                    if (m.getParameterCount() == 1 && (m.getName().equals("get") || m.getName().equals("byId") || m.getName().equals("find"))) {
-                        Class<?> p = m.getParameterTypes()[0];
-                        Object arg = (p == String.class) ? spellId : ResourceLocation.tryParse(spellId);
-                        spellObj = m.invoke(null, arg);
-                        if (spellObj != null) break;
-                    }
-                }
-                if (spellObj == null) return false;
-
-                String[] helperClasses = {
-                        "net.tonicarter.tonimagic.api.MobSpells",
-                        "net.tonicarter.tonimagic.cast.Casting"
-                };
-                for (String clsName : helperClasses) {
-                    Class<?> helper = Class.forName(clsName);
-                    for (var m : helper.getMethods()) {
-                        if (!m.getName().toLowerCase().contains("cast")) continue;
-                        Class<?>[] params = m.getParameterTypes();
-                        if (params.length == 3 && params[0].isInstance(this.level()) && params[1].isInstance(this) && params[2].isInstance(spellObj)) {
-                            m.invoke(null, this.level(), this, spellObj);
-                            return true;
-                        }
-                        if (params.length == 4 && params[0].isInstance(this.level()) && params[1].isInstance(this) && params[2].isInstance(target) && params[3].isInstance(spellObj)) {
-                            m.invoke(null, this.level(), this, target, spellObj);
-                            return true;
-                        }
-                        if (params.length == 2 && params[0].isInstance(this) && params[1].isInstance(spellObj)) {
-                            m.invoke(null, this, spellObj);
-                            return true;
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {}
-            return false;
-        }
-
+private boolean castToniSpell(String spellId, LivingEntity target) {
+try {
+Class p = m.getParameterTypes()[0];
+Object arg = (p == String.class) ? spellId : ResourceLocation.tryParse(spellId);
+spellObj = m.invoke(null, arg);
+if (spellObj != null) break;
+}
+}
+if (spellObj == null) return false;
+String[] helperClasses = {
+"net.tonicarter.tonimagic.api.MobSpells",
+"net.tonicarter.tonimagic.cast.Casting"
+};
+for (String clsName : helperClasses) {
+Class[] params = m.getParameterTypes();
+if (params.length == 3 && params[0].isInstance(this.level()) && params[1].isInstance(this) && params[2].isInstance(spellObj)) {
+m.invoke(null, this.level(), this, spellObj);
+return true;
+}
+if (params.length == 4 && params[0].isInstance(this.level()) && params[1].isInstance(this) && params[2].isInstance(target) && params[3].isInstance(spellObj)) {
+m.invoke(null, this.level(), this, target, spellObj);
+return true;
+}
+if (params.length == 2 && params[0].isInstance(this) && params[1].isInstance(spellObj)) {
+m.invoke(null, this, spellObj);
+return true;
+}
+}
+}
+} catch (Throwable ignored) {}
+return false;
+}
 @Override
 public void performRangedAttack(LivingEntity target, float distanceFactor) {
 if (target == null || !this.hasLineOfSight(target)) return;
+if (this.isSleeping()) this.stopSleeping();
 Level world = this.level();
 if (!world.isClientSide) {
 this.lookAt(EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
@@ -529,16 +558,17 @@ if (!player.getAbilities().instabuild) stack.shrink(1);
 setRomanced(true);
 this.homePos = findPlayerHome(player);
 this.setOrderedToSit(true);
+setJobMode(JobMode.BREW);
 if (this.level() instanceof ServerLevel sw) {
 sw.sendParticles(ParticleTypes.HEART, this.getX(), this.getEyeY(), this.getZ(), 12, 0.4, 0.4, 0.4, 0.02);
 }
-player.sendSystemMessage(Component.literal("Severus Snape: ...Unexpected. Very well, I will stay here at your laboratory."));
+player.sendSystemMessage(Component.literal("Severus Snape: ...Unexpected. Very well, I will stay here and tend to the brewing."));
 } else {
 player.sendSystemMessage(Component.literal("Severus Snape: You have already given me one."));
 }
 return InteractionResult.SUCCESS;
 }
-// Empty hand toggles Staying at Base (if romanced + lab/library) vs Following
+// Empty hand toggles Staying at Base (defaults to BREW) vs Following
 if (stack.isEmpty()) {
 if (!isRomanced()) {
 player.sendSystemMessage(Component.literal("Severus Snape: I will follow you for now. Offer a pink tulip once you have built a proper lab and library."));
@@ -554,9 +584,10 @@ boolean nowStaying = !this.isOrderedToSit();
 this.setOrderedToSit(nowStaying);
 if (nowStaying) {
 this.homePos = findPlayerHome(player);
-setJobMode(JobMode.FARM);
-player.sendSystemMessage(Component.literal("Severus Snape: I will remain at your base and tend the ingredients."));
+setJobMode(JobMode.BREW);
+player.sendSystemMessage(Component.literal("Severus Snape: I will remain at your base and brew potions."));
 } else {
+if (this.isSleeping()) this.stopSleeping();
 setJobMode(JobMode.GUARD);
 player.sendSystemMessage(Component.literal("Severus Snape: Lead on. I will watch your back."));
 }
@@ -564,6 +595,11 @@ return InteractionResult.SUCCESS;
 }
 // Work commands while staying at base
 if (this.isOrderedToSit()) {
+if (stack.is(Items.GLASS_BOTTLE)) {
+setJobMode(JobMode.BREW);
+player.sendSystemMessage(Component.literal("Severus Snape: Very well, I shall return to brewing potions."));
+return InteractionResult.SUCCESS;
+}
 if (stack.getItem() instanceof HoeItem) {
 setJobMode(JobMode.FARM);
 if (!player.getAbilities().instabuild) stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
@@ -635,6 +671,73 @@ b == Blocks.DEEPSLATE || b == Blocks.TUFF || b == Blocks.BASALT || b == Blocks.B
 b == Blocks.NETHERRACK;
 }
 }
+public static class SnapeSleepGoal extends Goal {
+private final SnapeEntity snape;
+private BlockPos bedPos;
+public SnapeSleepGoal(SnapeEntity snape) {
+this.snape = snape;
+this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+}
+@Override
+public boolean canUse() {
+if (!snape.isOrderedToSit()) return false;
+if (snape.level().isDay()) return false;
+if (snape.getTarget() != null || snape.hasNearbyHostiles(20.0)) return false;
+if (snape.isPlayerWithinOneBlock()) return false;
+if (snape.isSleeping()) return true;
+this.bedPos = findNearestBed();
+return this.bedPos != null;
+}
+@Override
+public boolean canContinueToUse() {
+if (!snape.isOrderedToSit() || snape.level().isDay()) return false;
+if (snape.getTarget() != null || snape.hasNearbyHostiles(20.0)) return false;
+if (snape.isPlayerWithinOneBlock()) return false;
+return this.bedPos != null && snape.level().getBlockState(this.bedPos).getBlock() instanceof BedBlock;
+}
+@Override
+public void start() {
+if (this.bedPos != null && !snape.isSleeping()) {
+snape.getNavigation().moveTo(this.bedPos.getX() + 0.5, this.bedPos.getY() + 0.5, this.bedPos.getZ() + 0.5, 1.0);
+}
+}
+@Override
+public void tick() {
+if (this.bedPos == null) return;
+if (!snape.isSleeping()) {
+if (snape.distanceToSqr(Vec3.atCenterOf(this.bedPos)) <= 4.0) {
+snape.getNavigation().stop();
+snape.startSleeping(this.bedPos);
+} else if (snape.tickCount % 20 == 0) {
+snape.getNavigation().moveTo(this.bedPos.getX() + 0.5, this.bedPos.getY() + 0.5, this.bedPos.getZ() + 0.5, 1.0);
+}
+}
+}
+@Override
+public void stop() {
+if (snape.isSleeping()) {
+snape.stopSleeping();
+}
+this.bedPos = null;
+}
+private BlockPos findNearestBed() {
+Level world = snape.level();
+BlockPos origin = snape.blockPosition();
+BlockPos best = null;
+double bestDist = Double.MAX_VALUE;
+for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-16, -3, -16), origin.offset(16, 3, 16))) {
+BlockState state = world.getBlockState(pos);
+if (state.getBlock() instanceof BedBlock && state.getValue(BedBlock.PART) == BedPart.HEAD && !state.getValue(BedBlock.OCCUPIED)) {
+double d = pos.distSqr(origin);
+if (d < bestDist) {
+bestDist = d;
+best = pos.immutable();
+}
+}
+}
+return best;
+}
+}
 public static class SnapeWorkGoal extends Goal {
 private final SnapeEntity snape;
 private BlockPos targetPos;
@@ -644,11 +747,14 @@ this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
 }
 @Override
 public boolean canUse() {
-// Only works while staying at your base
 if (!snape.isOrderedToSit()) return false;
+if (snape.isSleeping()) return false;
+// Pause work if player is within a 1-block radius
+if (snape.isPlayerWithinOneBlock()) return false;
 SnapeEntity.JobMode mode = snape.getJobMode();
 if (mode == SnapeEntity.JobMode.NONE || mode == SnapeEntity.JobMode.GUARD) return false;
-if (snape.workScanCooldown > 0) {
+if (mode == SnapeEntity.JobMode.BREW && snape.brewCooldown > 0) return false;
+if (mode != SnapeEntity.JobMode.BREW && snape.workScanCooldown > 0) {
 snape.workScanCooldown--;
 return false;
 }
@@ -657,8 +763,13 @@ return this.targetPos != null;
 }
 @Override
 public boolean canContinueToUse() {
+if (!snape.isOrderedToSit() || snape.isSleeping()) return false;
+if (snape.isPlayerWithinOneBlock()) {
+snape.getNavigation().stop();
+return false;
+}
 return this.targetPos != null && snape.level().isLoaded(this.targetPos)
-&& snape.distanceToSqr(Vec3.atCenterOf(this.targetPos)) > 2.0 && snape.isOrderedToSit();
+&& snape.distanceToSqr(Vec3.atCenterOf(this.targetPos)) > 2.2;
 }
 @Override
 public void start() {
@@ -669,8 +780,14 @@ snape.getNavigation().moveTo(this.targetPos.getX() + 0.5, this.targetPos.getY() 
 @Override
 public void tick() {
 if (this.targetPos == null) return;
+if (snape.isPlayerWithinOneBlock()) {
+snape.getNavigation().stop();
+this.targetPos = null;
+return;
+}
 double dist = snape.distanceToSqr(Vec3.atCenterOf(this.targetPos));
 if (dist <= 3.5) {
+snape.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(this.targetPos));
 performWorkAt(targetPos);
 this.targetPos = null;
 snape.workScanCooldown = 20;
@@ -692,8 +809,15 @@ double bestDist = Double.MAX_VALUE;
 for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-radius, -2, -radius), origin.offset(radius, 4, radius))) {
 BlockState state = world.getBlockState(pos);
 Block b = state.getBlock();
+ResourceLocation id = BuiltInRegistries.BLOCK.getKey(b);
 boolean match = false;
-if (mode == SnapeEntity.JobMode.FARM && isMatureCrop(state)) {
+if (mode == SnapeEntity.JobMode.BREW) {
+boolean isAlchemiaStation = id != null && id.getNamespace().equals("alchemia")
+&& (id.getPath().contains("cauldron") || id.getPath().contains("mortar"));
+if (b instanceof BrewingStandBlock || b == Blocks.CAULDRON || b == Blocks.WATER_CAULDRON || isAlchemiaStation) {
+match = true;
+}
+} else if (mode == SnapeEntity.JobMode.FARM && isMatureCrop(state)) {
 match = true;
 } else if (mode == SnapeEntity.JobMode.WOODCUT && state.is(BlockTags.LOGS) && world.getBlockState(pos.above()).isAir()) {
 match = true;
@@ -718,16 +842,70 @@ if (b instanceof CropBlock cb) return cb.isMaxAge(state);
 if (b == Blocks.NETHER_WART) return state.getValue(NetherWartBlock.AGE) >= 3;
 return false;
 }
+private ItemStack createBrewedPotion() {
+// Try picking an Alchemia potion/brew item if Alchemia is installed (50% chance)
+if (snape.random.nextBoolean()) {
+List alchemiaPotions = new ArrayList<>();
+for (Item item : BuiltInRegistries.ITEM) {
+ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+if (id != null && id.getNamespace().equals("alchemia")
+&& (id.getPath().contains("potion") || id.getPath().contains("elixir") || id.getPath().contains("draught") || id.getPath().contains("brew"))) {
+alchemiaPotions.add(item);
+}
+}
+if (!alchemiaPotions.isEmpty()) {
+return new ItemStack(alchemiaPotions.get(snape.random.nextInt(alchemiaPotions.size())));
+}
+}
+List<Holder> potions = List.of(
+Potions.HEALING,
+Potions.STRONG_HEALING,
+Potions.SWIFTNESS,
+Potions.REGENERATION,
+Potions.STRENGTH,
+Potions.FIRE_RESISTANCE,
+Potions.NIGHT_VISION
+);
+Holder chosen = potions.get(snape.random.nextInt(potions.size()));
+return PotionContents.createItemStack(Items.POTION, chosen);
+}
+private void storeOrDropPotion(Level world, BlockPos stationPos, ItemStack potion) {
+// Look for an adjacent chest or Alchemia cabinet within 3 blocks
+for (BlockPos p : BlockPos.betweenClosed(stationPos.offset(-3, -1, -3), stationPos.offset(3, 1, 3))) {
+BlockEntity be = world.getBlockEntity(p);
+if (be instanceof Container container) {
+for (int slot = 0; slot < container.getContainerSize(); slot++) {
+ItemStack existing = container.getItem(slot);
+if (existing.isEmpty()) {
+container.setItem(slot, potion);
+container.setChanged();
+return;
+}
+}
+}
+}
+ItemEntity drop = new ItemEntity(world, snape.getX(), snape.getY() + 0.5, snape.getZ(), potion);
+world.addFreshEntity(drop);
+}
 private void performWorkAt(BlockPos pos) {
 Level world = snape.level();
 BlockState state = world.getBlockState(pos);
 Block b = state.getBlock();
-if (snape.getJobMode() == SnapeEntity.JobMode.FARM && isMatureCrop(state)) {
+SnapeEntity.JobMode mode = snape.getJobMode();
+if (mode == SnapeEntity.JobMode.BREW) {
+snape.brewCooldown = 300; // Brews every 15 seconds
+ItemStack brewed = createBrewedPotion();
+storeOrDropPotion(world, pos, brewed);
+if (world instanceof ServerLevel sw) {
+sw.sendParticles(ParticleTypes.WITCH, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 10, 0.25, 0.25, 0.25, 0.02);
+sw.playSound(null, pos, SoundEvents.BREWING_STAND_BREW, SoundSource.NEUTRAL, 0.8f, 1.0f);
+}
+} else if (mode == SnapeEntity.JobMode.FARM && isMatureCrop(state)) {
 world.destroyBlock(pos, true, snape);
 if (b instanceof CropBlock || b == Blocks.NETHER_WART) {
 world.setBlock(pos, b.defaultBlockState(), Block.UPDATE_ALL);
 }
-} else if (snape.getJobMode() == SnapeEntity.JobMode.WOODCUT && state.is(BlockTags.LOGS)) {
+} else if (mode == SnapeEntity.JobMode.WOODCUT && state.is(BlockTags.LOGS)) {
 BlockPos p = pos;
 for (int i = 0; i < 6; i++) {
 if (world.getBlockState(p).is(BlockTags.LOGS)) {
@@ -735,32 +913,29 @@ world.destroyBlock(p, true, snape);
 p = p.above();
 } else break;
 }
-} else if (snape.getJobMode() == SnapeEntity.JobMode.FLOWERS && (state.is(BlockTags.FLOWERS) || b == Blocks.SHORT_GRASS || b == Blocks.TALL_GRASS)) {
+} else if (mode == SnapeEntity.JobMode.FLOWERS && (state.is(BlockTags.FLOWERS) || b == Blocks.SHORT_GRASS || b == Blocks.TALL_GRASS)) {
 world.destroyBlock(pos, true, snape);
-} else if (snape.getJobMode() == SnapeEntity.JobMode.COLLECT_BLOCK && b == snape.getTargetCollectBlock()) {
+} else if (mode == SnapeEntity.JobMode.COLLECT_BLOCK && b == snape.getTargetCollectBlock()) {
 world.destroyBlock(pos, true, snape);
 }
 }
 }
-    @EventBusSubscriber(modid = MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-    public static class ClientEvents {
-        @SubscribeEvent
-        public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-            event.registerEntityRenderer(SNAPE_ENTITY_TYPE.get(), SnapeRenderer::new);
-        }
-    }
-
-    public static class SnapeRenderer extends MobRenderer<SnapeEntity, PlayerModel<SnapeEntity>> {
-        private static final ResourceLocation SNAPE_TEXTURE =
-                ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/entity/snape.png");
-
-        public SnapeRenderer(EntityRendererProvider.Context ctx) {
-            super(ctx, new PlayerModel<>(ctx.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
-        }
-
-        @Override
-        public ResourceLocation getTextureLocation(SnapeEntity entity) {
-            return SNAPE_TEXTURE;
-        }
-    }
+@EventBusSubscriber(modid = MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public static class ClientEvents {
+@SubscribeEvent
+public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+event.registerEntityRenderer(SNAPE_ENTITY_TYPE.get(), SnapeRenderer::new);
+}
+}
+public static class SnapeRenderer extends MobRenderer<SnapeEntity, PlayerModel> {
+private static final ResourceLocation SNAPE_TEXTURE =
+ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/entity/snape.png");
+public SnapeRenderer(EntityRendererProvider.Context ctx) {
+super(ctx, new PlayerModel<>(ctx.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
+}
+@Override
+public ResourceLocation getTextureLocation(SnapeEntity entity) {
+return SNAPE_TEXTURE;
+}
+}
 }
